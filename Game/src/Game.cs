@@ -6,6 +6,7 @@ class Game
 	// Private fields
 	private Parser parser;
 	private Player player;
+	private int p = 2;
 
 	// Constructor
 	public Game()
@@ -13,6 +14,7 @@ class Game
 		player = new Player();
 		parser = new Parser();
 		CreateRooms();
+		Task.Run(() => Stats_cout());
 	}
 
 	// Initialise the Rooms (and the Items)
@@ -57,21 +59,30 @@ class Game
 	}
 
 	//  Main play routine. Loops until end of play.
+	bool finished = false;
 	public void Play()
 	{
+		Console.Clear();
 		PrintWelcome();
 
 		// Enter the main command loop. Here we repeatedly read commands and
 		// execute them until the player wants to quit.
-		bool finished = false;
 		while (!finished)
 		{
-			Command command = parser.GetCommand();
-			finished = ProcessCommand(command);
+			if(player.IsAlive())
+			{
+				Command command = parser.GetCommand();
+				finished = ProcessCommand(command);
+			}
+			else
+			{
+				finished = true;
+			}
 		}
 		Console.WriteLine("Thank you for playing.");
 		Console.WriteLine("Press [Enter] to continue.");
 		Console.ReadLine();
+		
 	}
 
 	// Print out the opening message for the player.
@@ -105,6 +116,7 @@ class Game
 				break;
 			case "go":
 				GoRoom(command);
+				player.Damage(10);
 				break;
 			case "quit":
 				wantToQuit = true;
@@ -112,7 +124,16 @@ class Game
 			case "look":
 				Console.WriteLine(player.CurrentRoom.GetLongDescription());
 				break;
+			case "death":
+				player.health = -1;
+				Console.WriteLine("Yoy dead");
+				break;
+			case "win":
+				player.health = -1;
+				Console.WriteLine("You won");
+				break;
 		}
+		p += 2;
 
 		return wantToQuit;
 	}
@@ -155,5 +176,27 @@ class Game
 
 		player.CurrentRoom = nextRoom;
 		Console.WriteLine(player.CurrentRoom.GetLongDescription());
+	}
+	private void Stats()
+	{
+		player.Heal(1F);
+		Console.Write($"\x1b[{p-1};60H");
+		Console.Write("               ");
+		Console.Write($"\x1b[{p-2};60H");
+		Console.Write("               ");
+		Console.Write($"\x1b[{p};60H");
+		Console.Write(@$"HP: {player.health}");
+		Console.Out.Flush();
+	}
+	private void Stats_cout()
+	{
+		while(!finished){
+			if(player.health < 100){
+				Console.Write("\x1b[s");
+				Stats();
+				Console.Write("\x1b[u");
+				Thread.Sleep(1000);
+			}
+		}
 	}
 }

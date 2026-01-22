@@ -14,6 +14,8 @@ class CommandLibrary
 		validCommands.Add("go");
 		validCommands.Add("quit");
 		validCommands.Add("look");
+		validCommands.Add("death");
+		validCommands.Add("win");
 	}
 
 	// Check whether a given string is a valid command word.
