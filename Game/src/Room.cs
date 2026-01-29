@@ -5,6 +5,15 @@ class Room
 	// Private fields
 	private string description;
 	private Dictionary<string, Room> exits; // stores exits of this room.
+	private List<Item> items;
+	private Inventory chest;
+	private Enemy enemy;
+	
+	// property
+	public Inventory Chest
+	{
+		get{return chest;}
+	}
 
 	// Create a room described "description". Initially, it has no exits.
 	// "description" is something like "in a kitchen" or "in a court yard".
@@ -12,6 +21,7 @@ class Room
 	{
 		description = desc;
 		exits = new Dictionary<string, Room>();
+		chest = new Inventory(999999);
 	}
 
 	// Define an exit for this room.
@@ -34,6 +44,7 @@ class Room
 		string str = "You are ";
 		str += description;
 		str += ".\n";
+		str += "\r";
 		str += GetExitString();
 		return str;
 	}
@@ -57,5 +68,9 @@ class Room
 		str += String.Join(", ", exits.Keys);
 
 		return str;
+	}
+	public void AddEnemy(string Name, Enemy name)
+	{
+		enemy.Spawn(Name, name);
 	}
 }

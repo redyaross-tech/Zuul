@@ -14,6 +14,9 @@ class CommandLibrary
 		validCommands.Add("go");
 		validCommands.Add("quit");
 		validCommands.Add("look");
+		validCommands.Add("take");
+		validCommands.Add("drop");
+		validCommands.Add("show");
 		validCommands.Add("death");
 		validCommands.Add("win");
 	}
@@ -31,3 +34,18 @@ class CommandLibrary
 		return String.Join(", ", validCommands);
 	}
 }
+/*TODO List:
+  	Attcks:         ----
+		Punch(hand)    |
+					   |-- "attack"
+		Time cut(sword)|
+					----
+	Block:
+		Block(with hands / with shield, if is in inventory) -- "block" 
+	Dodge:
+		Dodge(dodge the attack) -- "dodge"
+	/ \
+	 |
+	 |
+	 |
+	"all attacks are allowed if there is an enуmy nearby"*/
