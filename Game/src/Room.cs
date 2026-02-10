@@ -8,6 +8,7 @@ class Room
 	private List<Item> items;
 	private Inventory chest;
 	private Enemy enemy;
+	public Dictionary<string, Enemy> Enemies = new();
 	
 	// property
 	public Inventory Chest
@@ -69,8 +70,12 @@ class Room
 
 		return str;
 	}
+	public void Spawn(string Name, Enemy name)
+    {
+        Enemies.Add(Name, name);
+    }
 	public void AddEnemy(string Name, Enemy name)
 	{
-		enemy.Spawn(Name, name);
+		Spawn(Name, name);
 	}
 }

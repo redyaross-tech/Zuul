@@ -17,8 +17,11 @@ class CommandLibrary
 		validCommands.Add("take");
 		validCommands.Add("drop");
 		validCommands.Add("show");
+		validCommands.Add("block");
+		validCommands.Add("attack");
 		validCommands.Add("death");
 		validCommands.Add("win");
+		validCommands.Add("dodge");
 	}
 
 	// Check whether a given string is a valid command word.

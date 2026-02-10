@@ -1,9 +1,9 @@
 class Program
 {
-	public static void Main(string[] args)
+	public static async Task Main(string[] args)
 	{
 		// Create and play the Game.
 		Game game = new Game();
-		game.Play();
+		await game.Play();
 	}
 }

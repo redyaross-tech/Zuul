@@ -2,7 +2,7 @@ class Inventory
 {
     // fields
     private int maxWeight;
-    private Dictionary<string, Item> items;
+    public Dictionary<string, Item> items;
     // constructor
     public Inventory(int maxWeight)
     {
