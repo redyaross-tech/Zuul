@@ -3,6 +3,8 @@ class Inventory
     // fields
     private int maxWeight;
     public Dictionary<string, Item> items;
+    private readonly object statsLock = new object();
+
     // constructor
     public Inventory(int maxWeight)
     {
@@ -12,21 +14,23 @@ class Inventory
     // methods
     public bool Put(string itemName, Item item)
     {
-        int weight = item.Weight;
-        if (items.ContainsKey(itemName))
-        {
-            Console.WriteLine("This item is already in your backpack");
-            return false;
-        }
-        if(weight <= FreeWeight())
-        {
-            items.Add(itemName, item);
-            return true;
-        }
-        else
-        {
-            Console.WriteLine("There is no space in your backpack");
-            return false;
+        lock (statsLock){
+            int weight = item.Weight;
+            if (items.ContainsKey(itemName))
+            {
+                Console.WriteLine("This item is already in your backpack");
+                return false;
+            }
+            if(weight <= FreeWeight())
+            {
+                items.Add(itemName, item);
+                return true;
+            }
+            else
+            {
+                Console.WriteLine("There is no space in your backpack");
+                return false;
+            }
         }
     }
     public Item Get(string itemName)

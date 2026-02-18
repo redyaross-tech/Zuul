@@ -2,7 +2,9 @@
 using System;
 using System.Diagnostics;
 using System.Security;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Timers;
 
 class Game
 {
@@ -16,7 +18,10 @@ class Game
 	private int p = 4;
 	private bool IsFighting;
 	private bool HasEnemy;
-	private CancellationTokenSource statsCancellationTokenSource; // Добавлено для управления задачей
+	private CancellationTokenSource fightCancellationTokenSource; // Токен для отмены боя
+	private System.Timers.Timer statsTimer;
+	private System.Timers.Timer fightTimer; // Таймер для обновления статистики
+	private Enemy enemy;
 
 	// Constructor
 	public Game()
@@ -25,8 +30,16 @@ class Game
 		player = new Player();
 		parser = new Parser();
 		CreateRooms();
-		statsCancellationTokenSource = new CancellationTokenSource(); // Инициализация
-		Task.Run(() => Stats_cout(statsCancellationTokenSource.Token)); // Передаем токен отмены
+		fightCancellationTokenSource = new CancellationTokenSource(); // Инициализация для боя
+
+		// Инициализация таймера для обновления статистики каждую секунду
+		statsTimer = new System.Timers.Timer(1000);
+		statsTimer.Elapsed += (sender, e) => Stats();
+		statsTimer.AutoReset = true;
+		fightTimer = new System.Timers.Timer(5000);
+		fightTimer.Elapsed += (sender, e) => enemy.Fight(player);
+		fightTimer.AutoReset = true;
+		statsTimer.Start();
 	}
 
 	// Initialise the Rooms (and the Items)
@@ -87,22 +100,28 @@ class Game
 		pub.Chest.Put("Shield", Shield);
 		balconies.Chest.Put("Infinity_helmet", Infinity_helmet);
 		basement.Chest.Put("EndTime_sword", EndTime_sword);
-		office.Chest.Put("Infifnity_chestplate", Infinity_chestplate);
+		office.Chest.Put("Infinity_chestplate", Infinity_chestplate);
 		theatre.Chest.Put("Infinity_leggings", Infinity_leggings);
 		//Enemies
-		Enemy Time_guard = new Enemy("Time_guard", 200, 100);
-		Enemy Allmight_creature = new Enemy("Allmight_creature", 1200, 100);
+		Enemy Time_guard = new Enemy("Time_guard", 200, 100, 320);
+		Enemy Allmight_creature = new Enemy("Allmight_creature", 1200, 100, 100);
 		//Add enemies
 		hallway.AddEnemy("Time_guard", Time_guard);
 		bossfight.AddEnemy("Allmight_creature", Allmight_creature);
 		// Start game outside
 		player.CurrentRoom = outside;
+		if(player.CurrentRoom == bossfight)
+		{
+			BossFight bossFight = new BossFight();
+			IsFighting = true;
+			bossFight.StartBossFight();
+		}
 	}
 
 	//  Main play routine. Loops until end of play.
 	bool finished = false;
 	public async Task Play()
-{
+	{
     Console.Clear();
     Console.Write("\x1b[3J");
     PrintWelcome();
@@ -113,7 +132,8 @@ class Game
         if (!player.IsAlive())
         {
             finished = true;
-            statsCancellationTokenSource.Cancel();
+			//StopFightTimer();
+			//StopStatsTimer();
             break;
         }
         else
@@ -121,21 +141,7 @@ class Game
             Command command = parser.GetCommand();
             finished = await ProcessCommand(command);
         }
-    }
-
-    // Выводим итоговое сообщение в зависимости от состояния игрока
-    if (player.IsAlive())
-    {
-        Console.WriteLine("Congratulations! You have won the game!");
-    }
-    else
-    {
-        Console.WriteLine("You have lost the game. Better luck next time!");
-        // Не ждём нажатия Enter — сразу завершаем
-    }
-	Console.WriteLine("Thank you for playing.");
-	Console.WriteLine("Press [Enter] to exit.");
-    Console.ReadLine();
+	}
 }
 
 	// Print out the opening message for the player.
@@ -173,7 +179,8 @@ class Game
 				break;
 			case "quit":
 				wantToQuit = true;
-				statsCancellationTokenSource.Cancel(); // Отменяем задачу при выходе из игры
+				statsTimer.Stop(); // Останавливаем таймер при выходе из игры
+				fightCancellationTokenSource?.Cancel();
 				break;
 			case "look":
 				Console.WriteLine(player.CurrentRoom.GetLongDescription());
@@ -188,7 +195,15 @@ class Game
 				player.ShowInventory(command);
 				break;
 			case "block":
-				player.IsBlocked = true;
+				if(player.backpack.items.TryGetValue("Shield", out Item item) && item.Itemtype == ItemType.shield)
+				{
+					player.IsBlocked = true;
+					Console.WriteLine("You are ready to block the next attack!");
+				}
+				else
+				{
+					Console.WriteLine("You don't have a shield to block an attack");
+				}
 				break;
 			case "dodge":
 				player.IsDodged = true;
@@ -197,12 +212,17 @@ class Game
 				player.Attack(command);
 				break;
 			case "death":
+				player.health = -1;
 				wantToQuit = true;
-				statsCancellationTokenSource.Cancel(); // Отменяем задачу при смерти через команду
+				statsTimer.Stop(); // Останавливаем таймер при смерти через команду
+				fightCancellationTokenSource?.Cancel();
+				player.LastMessage();
 				break;
 			case "win":
 				wantToQuit = true;
-				statsCancellationTokenSource.Cancel(); // Отменяем задачу при победе
+				statsTimer.Stop(); // Останавливаем таймер при победе
+				fightCancellationTokenSource?.Cancel();
+				player.LastMessage();
 				break;
 		}
 
@@ -250,50 +270,28 @@ class Game
 		{
 			Enemy enemy = player.CurrentRoom.Enemies.Values.FirstOrDefault();
 			Console.WriteLine("You see an enemy!");
-			_ = Task.Run(async () => await enemy.Fight(player));
+			await Task.Delay(5000);
+			enemy.Fight(player);
 		}
 	}
 	
 	private void Stats()
 	{
-		for(int i = 1; i < 4; i++){
-			Console.Write($"\x1b[{p-i};60H");
+		Console.Write("\x1b[s");
+		for(int i = 1; i < 6; i++){
+			Console.SetCursorPosition(60, i);
 			Console.Write("             ");
 		}
 		player.Heal(1F);
-		Console.Write($"\x1b[{p};60H"); 
-		Console.Write(@$"HP: {player.health}");
+		Console.SetCursorPosition(60, p);
+		Console.Write(@$"HP: {player.health}  ");
+		Console.SetCursorPosition(60, p+1);
+		Console.Write(@$"Def: {player.Defense}");
+		Console.Write("\x1b[u");
 		Console.Out.Flush();
 	}
-	
-	private async Task Stats_cout(CancellationToken cancellationToken) // Изменен на асинхронный метод с токеном
-	{
-		try
-		{
-			while (!cancellationToken.IsCancellationRequested && player.IsAlive())
-			{
-				if (player.health < 100)
-				{
-					Console.Write("\x1b[s");
-					Stats();
-					Console.Write("\x1b[u");
-				}
-				else if (player.health <= 0)
-				{
-					Console.WriteLine("You are dead!");
-					break;
-				}
-				
-				// Используем Task.Delay с токеном отмены вместо Thread.Sleep
-				await Task.Delay(1000, cancellationToken);
-			}
-		}
-		catch (TaskCanceledException)
-		{
-			// Задача была отменена - нормальное завершение
-		}
-	}
 }
+
 /*TODO List:
 	Final boss room:
 		No common command allowed inside
